@@ -11,6 +11,7 @@ import {checkDelivery} from '../release/verify.js';
 import {editionFiles,exportEdition} from '../release/export.js';
 import {plainReport} from '../release/text.js';
 import {batch,day,following,initialBatches,last,local,traffic} from './data.js';
+import {correction as refreshComparison} from './correction.js';
 
 const base = await mkdtemp(join(tmpdir(),'retail-ledger-'));
 const directory = join(base,'data');
@@ -88,6 +89,7 @@ async function scenario() {
   console.log('门店更正前后入店 33 → 31，旧版仍可查；片区正式汇总 37 / 160。');
   console.log('营销核销闭合后 1 笔，归因金额 3600 分；缺报时拒绝发布，补齐后成功。');
   console.log('独立恢复、发布序列缺口、来源追溯和正式导出均通过。');
+  await refreshComparison();
 }
 
 try {

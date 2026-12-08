@@ -7,6 +7,7 @@ import {pendingSources,revisionDiff} from './explain.js';
 import {publishedSeries} from './series.js';
 import {closeout} from './closeout.js';
 import {sourcesForBatch} from './lineage.js';
+import {planRefresh,presentPlan} from './refresh.js';
 
 function target({kind,id,day}) {
   requireThat(['store','region'].includes(kind),'INPUT','日报范围须为门店或片区');
@@ -29,13 +30,13 @@ function journal(saved,scope) {
   return edition || null;
 }
 
-function entry(definition,saved,scope,result,previous) {
+function entry(definition,saved,scope,result,previous,group) {
   const proof = fingerprint({scope,policy:definition.hash,report:result});
   if (previous?.proof===proof) return {state:saved,result:{...previous,reused:true}};
   const number = (previous?.number ?? 0)+1;
   const edition = {id:fingerprint({proof,number,previous:previous?.id ?? null}),number,
     proof,registrySequence:saved.registry.sequence,scope,policy:definition.hash,report:result,
-    previous:previous?.id ?? null};
+    previous:previous?.id ?? null,...(group ? {group} : {})};
   const state = {...saved,editions:{...saved.editions,[edition.id]:edition},
     latest:{...saved.latest,[keyFor(scope)]:edition.id}};
   return {state,result:{...edition,reused:false}};
@@ -79,6 +80,27 @@ export function daybook(directory,definition,configuration) {
     },
     async closeout(input) {
       return closeout(definition,await workspace.state(),target(input));
+    },
+    async refreshPlan(batchIds) {
+      return presentPlan(planRefresh(definition,await workspace.state(),batchIds),{applied:false});
+    },
+    refresh(batchIds) {
+      return workspace.transact(saved => {
+        const plan = planRefresh(definition,saved,batchIds);
+        let state = saved;
+        const group = plan.refresh.length
+          ? fingerprint({refresh:plan.partitions.map(part => part.key),intake:saved.registry.sequence})
+          : null;
+        const published = [];
+        for (const item of plan.refresh) {
+          const outcome = entry(definition,state,item.scope,item.report,journal(state,item.scope),group);
+          state = outcome.state;
+          published.push({id:outcome.result.id,number:outcome.result.number,scope:item.scope,
+            previous:outcome.result.previous,proof:outcome.result.proof,causes:item.causes,
+            ...(group ? {group} : {})});
+        }
+        return {state,result:presentPlan(plan,{applied:true,group,published})};
+      });
     },
     async preview(input) {
       const scope = target(input);

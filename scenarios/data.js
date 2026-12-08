@@ -45,3 +45,49 @@ export function initialBatches() {
     batch('wm-late2','willow','marketing',last),
   ];
 }
+
+export function experimentBatches() {
+  return [
+    ...initialBatches(),
+    batch('pine-mkt6','pine','marketing',last),
+    batch('pine-traffic-5','pine','traffic',following,[traffic('p5-a',local(following),60,20)]),
+    batch('pine-pos-5b','pine','pos',following,[sale('p3',local(following),2000)]),
+    batch('anon2-funnel','pine','marketing',day,[
+      touch('a2-d',local(following,'02:00:00'),'delivered','anon-2'),
+      touch('a2-o',local(following,'02:01:00'),'opened','anon-2'),
+      touch('a2-c',local(following,'02:02:00'),'claimed','anon-2'),
+    ]),
+    batch('willow-traffic-5','willow','traffic',following,[traffic('w5-a',local(following),30,6)]),
+    batch('ridge-traffic-4','ridge','traffic',day,[traffic('r4-a',local(day),50,10)]),
+    batch('ridge-pos-4','ridge','pos',day,[sale('r1',local(day,'10:00:00'),1200)]),
+    batch('ridge-mkt-4','ridge','marketing',day),
+    batch('ridge-pos-5','ridge','pos',following),
+    batch('ridge-mkt-5','ridge','marketing',following),
+    batch('ridge-pos-6','ridge','pos',last),
+    batch('ridge-mkt-6','ridge','marketing',last),
+  ];
+}
+
+export const experimentScopes = [
+  {kind:'store',id:'pine',day},
+  {kind:'store',id:'pine',day:following},
+  {kind:'store',id:'willow',day},
+  {kind:'store',id:'willow',day:following},
+  {kind:'store',id:'ridge',day},
+  {kind:'region',id:'city',day},
+  {kind:'region',id:'city',day:following},
+  {kind:'region',id:'county',day},
+];
+
+export function localCorrection() {
+  return batch('fix-door','pine','traffic',day,[traffic('p-first',local(day),100,28,{revision:2})]);
+}
+
+export function crossDayCorrection() {
+  return [
+    batch('late-redeem','pine','marketing',last,[
+      touch('a2-r',local(last,'03:30:00'),'redeemed','anon-2',{sale:'p3'}),
+    ]),
+    batch('late-refund','pine','pos',last,[refund('r-late',local(last,'11:00:00'),500,'p3')]),
+  ];
+}

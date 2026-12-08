@@ -9,7 +9,7 @@ import {readBundle} from './receipts/bundle.js';
 import {editionFiles,exportEdition} from './release/export.js';
 import {checkDelivery} from './release/verify.js';
 
-const arity = {ingest:1,'ingest-packet':1,'ingest-bundle':1,series:4,'pinned-series':5,export:2,'verify-export':2,compare:2,closeout:3,preview:3,publish:3,read:1,history:3,'source-proof':1,trace:2,'recover-lock':0};
+const arity = {ingest:1,'ingest-packet':1,'ingest-bundle':1,series:4,'pinned-series':5,export:2,'verify-export':2,compare:2,closeout:3,preview:3,publish:3,read:1,history:3,'source-proof':1,trace:2,'recover-lock':0,refresh:-1,'refresh-plan':-1};
 
 async function json(file) {
   const bytes = await readFile(file);
@@ -24,13 +24,15 @@ async function json(file) {
 async function main(argv) {
   if (!argv.length || argv.includes('--help')) {
     process.stdout.write('门店经营日报\n使用方式：node daybook.js <口径JSON> <工作区> <命令> [参数]\n'+
-      '命令：ingest/ingest-packet/ingest-bundle 文件，preview/closeout/publish/history store|region 编号 日期，read 日报编号，compare 旧版 新版，series 范围 编号 首日 末日，pinned-series 同前再加指定日报JSON，export 日报编号 输出目录，verify-export 日报编号 交付件路径，trace 门店 日期，source-proof 批次号，recover-lock\n');
+      '命令：ingest/ingest-packet/ingest-bundle 文件，preview/closeout/publish/history store|region 编号 日期，read 日报编号，compare 旧版 新版，series 范围 编号 首日 末日，pinned-series 同前再加指定日报JSON，export 日报编号 输出目录，verify-export 日报编号 交付件路径，trace 门店 日期，source-proof 批次号，refresh/refresh-plan 批次号…，recover-lock\n');
     return;
   }
   const text = argv.at(-1)==='--text';
   if (text) argv = argv.slice(0,-1);
   const [spec,folder,operation,...parameters] = argv;
-  requireThat(spec && folder && Object.hasOwn(arity,operation) && arity[operation]===parameters.length,
+  const known = Object.hasOwn(arity,operation);
+  requireThat(spec && folder && known &&
+    (arity[operation]<0 ? parameters.length>0 : arity[operation]===parameters.length),
     'INPUT','参数有误，请使用 --help 查看');
   requireThat(!text || ['read','publish'].includes(operation),'INPUT','文本报告仅用于已发布日报');
   const workspace = resolve(folder);
@@ -52,6 +54,8 @@ async function main(argv) {
   else if (operation==='compare') result = await app.compare(a,b);
   else if (operation==='read') result = await app.read(a);
   else if (operation==='source-proof') result = await app.sourceProof(a);
+  else if (operation==='refresh') result = await app.refresh(parameters);
+  else if (operation==='refresh-plan') result = await app.refreshPlan(parameters);
   else if (operation==='trace') result = await app.trace(a,b);
   else result = await app[operation](input);
   process.stdout.write(text ? plainReport(result) : JSON.stringify(result,null,2)+'\n');
